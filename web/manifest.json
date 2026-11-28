@@ -1,0 +1,63 @@
+{
+    "name": "CALA Assistant Jadwal",
+    "short_name": "CALA Jadwal",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#0B0B0C",
+    "theme_color": "#0B0B0C",
+    "description": "Asisten jadwal harian CALA Group.",
+    "orientation": "portrait-primary",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ],
+    "shortcuts": [
+        {
+            "name": "Buat jadwal baru",
+            "short_name": "Jadwal baru",
+            "description": "Tambah jadwal baru langsung dari layar utama.",
+            "url": "./?action=add",
+            "icons": [
+                {
+                    "src": "icons/Icon-192.png",
+                    "sizes": "192x192",
+                    "type": "image/png"
+                }
+            ]
+        },
+        {
+            "name": "Lihat daftar jadwal",
+            "short_name": "Daftar jadwal",
+            "description": "Buka daftar jadwal yang tersimpan.",
+            "url": "./?action=list",
+            "icons": [
+                {
+                    "src": "icons/Icon-192.png",
+                    "sizes": "192x192",
+                    "type": "image/png"
+                }
+            ]
+        }
+    ]
+}

@@ -7,9 +7,15 @@ build/
 
 # Environment - JANGAN DI-COMMIT
 .env
+COMAND.txt
+*.ipa
+*.zip
 
 # IDE
 .idea/
 .vscode/
 *.log
 NO_PUSH!.txt
+
+# Helper lokal
+.pubget.sh

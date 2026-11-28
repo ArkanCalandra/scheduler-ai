@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:intl/intl.dart';
 import '../models/chat_message.dart';
 import '../models/schedule_model.dart';
@@ -8,9 +9,14 @@ import '../services/notification_service.dart';
 import '../services/connectivity_service.dart';
 import '../services/ai_parser.dart';
 import '../services/settings_service.dart';
+import '../services/auth_service.dart';
+import '../theme/cala_tokens.dart';
+import '../widgets/cala_ui.dart';
+import '../widgets/cala_reveal.dart';
 import 'schedule_list_screen.dart';
 import 'add_schedule_screen.dart';
 import 'settings_screen.dart';
+import 'admin_screen.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
@@ -25,11 +31,33 @@ class _ChatScreenState extends State<ChatScreen> {
   final ScrollController _scrollController = ScrollController();
   bool _isTyping = false;
 
-
   @override
   void initState() {
     super.initState();
-    _addBotMessage('Halo! Gw asisten jadwal lo 🤖\nMau set reminder apa hari ini?');
+    _addBotMessage('Halo. Gw asisten jadwal dari CALA GROUP.\nKetik jadwal lo dalam bahasa apa aja, gw yang aturin.');
+    _handleShortcutAction();
+  }
+
+  /// Shortcut PWA (Android long-press / iOS Add to Home Screen) membuka
+  /// aplikasi dengan ?action=add atau ?action=list.
+  void _handleShortcutAction() {
+    if (!kIsWeb) return;
+    final action = Uri.base.queryParameters['action'];
+    if (action == null || action.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (action == 'add') {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const AddScheduleScreen()),
+        );
+      } else if (action == 'list') {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ScheduleListScreen()),
+        );
+      }
+    });
   }
 
   void _addBotMessage(String text, {MessageType type = MessageType.text}) {
@@ -65,16 +93,16 @@ class _ChatScreenState extends State<ChatScreen> {
     await Future.delayed(const Duration(milliseconds: 600));
 
     if (!mounted) return;
-    
+
     final isOnline = await ConnectivityService.isOnline();
     if (isOnline) {
       final upcomingSchedules = await DatabaseService.getUpcoming();
-      String contextStr = upcomingSchedules.isEmpty 
-          ? 'Kosong' 
+      String contextStr = upcomingSchedules.isEmpty
+          ? 'Kosong'
           : upcomingSchedules.map((s) => 'ID:${s.id} | Judul:${s.title} | Waktu:${s.scheduledTime.toIso8601String()}').join('\n');
-          
+
       final geminiRes = await GeminiService.sendMessage(text, contextData: contextStr);
-      
+
       if (!mounted) return;
       setState(() => _isTyping = false);
 
@@ -99,7 +127,7 @@ class _ChatScreenState extends State<ChatScreen> {
               await NotificationService.scheduleNotification(
                 id: notifId,
                 preId: preNotifId,
-                title: '⏰ ${action.title}',
+                title: action.title!,
                 body: 'Waktunya: ${DateFormat('HH:mm').format(action.datetime!)}',
                 scheduledTime: action.datetime!,
                 preAlarmMinutes: preMins,
@@ -108,7 +136,7 @@ class _ChatScreenState extends State<ChatScreen> {
             } else if (action.type == 'delete' && action.id != null) {
               ScheduleModel? target;
               try { target = upcomingSchedules.firstWhere((s) => s.id == action.id); } catch (_) {}
-              
+
               if (target != null) {
                 await DatabaseService.delete(target.id);
                 await NotificationService.cancel(target.notificationId);
@@ -116,11 +144,11 @@ class _ChatScreenState extends State<ChatScreen> {
             } else if (action.type == 'update' && action.id != null) {
               ScheduleModel? target;
               try { target = upcomingSchedules.firstWhere((s) => s.id == action.id); } catch (_) {}
-              
+
               if (target != null) {
                 final newTitle = action.title ?? target.title;
                 final newTime = action.datetime ?? target.scheduledTime;
-                
+
                 await DatabaseService.delete(target.id);
                 await NotificationService.cancel(target.notificationId);
 
@@ -137,7 +165,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 await NotificationService.scheduleNotification(
                   id: target.notificationId,
                   preId: target.preNotificationId,
-                  title: '⏰ $newTitle',
+                  title: newTitle,
                   body: target.note ?? newTitle,
                   scheduledTime: newTime,
                   preAlarmMinutes: target.preAlarmMinutes,
@@ -147,7 +175,7 @@ class _ChatScreenState extends State<ChatScreen> {
           }
           _addBotMessage(geminiRes.displayText, type: hasCreate ? MessageType.scheduleCreated : MessageType.text);
         } else {
-           _addBotMessage(geminiRes.displayText);
+          _addBotMessage(geminiRes.displayText);
         }
         return;
       }
@@ -159,7 +187,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
     final isId = AiParser.isIndonesian(text);
     final lowerText = text.toLowerCase();
-    
+
     // 1. Cek apakah user mau menghapus jadwal via chat
     final isDeleteIntent = RegExp(r'\b(hapus|delete|batal|cancel|remove|hilangkan|clear)\b').hasMatch(lowerText);
     if (isDeleteIntent) {
@@ -167,14 +195,14 @@ class _ChatScreenState extends State<ChatScreen> {
       String targetKeyword = lowerText
           .replaceAll(RegExp(r'\b(hapus|delete|batal|cancel|remove|hilangkan|clear|jadwal|reminder|acara|event|saya|gw|gue|my|the)\b'), '')
           .trim();
-      
+
       if (targetKeyword.isEmpty) {
-        _addBotMessage(isId 
-            ? 'Mau hapus jadwal yang mana bro? Coba ketik "hapus [nama jadwal]" ya.' 
+        _addBotMessage(isId
+            ? 'Mau hapus jadwal yang mana bro? Coba ketik "hapus [nama jadwal]" ya.'
             : 'Which schedule do you want to delete? Try typing "delete [schedule name]".');
         return;
       }
-      
+
       ScheduleModel? match;
       for (final s in upcoming) {
         if (s.title.toLowerCase().contains(targetKeyword)) {
@@ -182,13 +210,13 @@ class _ChatScreenState extends State<ChatScreen> {
           break;
         }
       }
-      
+
       if (match != null) {
         await DatabaseService.delete(match.id);
         await NotificationService.cancel(match.notificationId);
-        _addBotMessage(isId 
-            ? 'Siap! Jadwal "${match.title}" buat tanggal ${DateFormat('d MMM yyyy, HH:mm').format(match.scheduledTime)} udah berhasil gw hapus ya! 🗑️'
-            : 'Got it! Schedule "${match.title}" for ${DateFormat('d MMM yyyy, HH:mm').format(match.scheduledTime)} has been successfully deleted! 🗑️');
+        _addBotMessage(isId
+            ? 'Siap! Jadwal "${match.title}" buat tanggal ${DateFormat('d MMM yyyy, HH:mm').format(match.scheduledTime)} udah berhasil gw hapus ya.'
+            : 'Got it! Schedule "${match.title}" for ${DateFormat('d MMM yyyy, HH:mm').format(match.scheduledTime)} has been successfully deleted!');
       } else {
         _addBotMessage(isId
             ? 'Aduh, gw cari-cari jadwal dengan kata kunci "$targetKeyword" ga ketemu nih. Coba cek ejaan atau ketik "lihat jadwal" buat pastiin.'
@@ -203,17 +231,17 @@ class _ChatScreenState extends State<ChatScreen> {
       final allSchedules = await DatabaseService.getAll();
       final newScheduleData = AiParser.extractSchedule(text);
       if (newScheduleData == null) {
-        _addBotMessage(isId 
+        _addBotMessage(isId
             ? 'Jam atau tanggal barunya kurang jelas nih. Coba ketik "ganti jadwal [nama] jadi [waktu]"'
             : 'I couldn\'t understand the new time. Try: "change [name] to [time]".');
         return;
       }
-      
+
       String cleanedForTitle = lowerText
           .replaceAll(RegExp(r'\b(ganti|pindah|ubah|reschedule|change|move|jadwal|reminder|acara|event|saya|gw|gue|my|the)\b'), '')
           .replaceAll(RegExp(r'\b(jadi|ke|to|into|at|@|jam|pukul)\b'), '')
           .trim();
-          
+
       final extractedNewTitle = newScheduleData.title.toLowerCase();
       cleanedForTitle = cleanedForTitle.replaceAll(extractedNewTitle, '').trim();
       cleanedForTitle = cleanedForTitle.replaceAll(RegExp(r'\b\d{1,2}(?:[:.]\d{2})?\b'), '').trim();
@@ -269,15 +297,15 @@ class _ChatScreenState extends State<ChatScreen> {
         await NotificationService.scheduleNotification(
           id: match.notificationId,
           preId: match.preNotificationId,
-          title: '⏰ ${match.title}',
+          title: match.title,
           body: oldNote ?? match.title,
           scheduledTime: newScheduleData.scheduledTime,
           preAlarmMinutes: match.preAlarmMinutes,
         );
 
         _addBotMessage(isId
-            ? 'Sip! Jadwal "${match.title}" berhasil gw pindahin ke tanggal ${DateFormat('d MMM yyyy, HH:mm').format(newScheduleData.scheduledTime)} ya! 🗓️'
-            : 'Got it! Schedule "${match.title}" has been successfully moved to ${DateFormat('d MMM yyyy, HH:mm').format(newScheduleData.scheduledTime)}! 🗓️');
+            ? 'Sip! Jadwal "${match.title}" berhasil gw pindahin ke tanggal ${DateFormat('d MMM yyyy, HH:mm').format(newScheduleData.scheduledTime)} ya!'
+            : 'Got it! Schedule "${match.title}" has been successfully moved to ${DateFormat('d MMM yyyy, HH:mm').format(newScheduleData.scheduledTime)}!');
       } else {
         _addBotMessage(isId
             ? 'Gw ga nemu jadwal bernama "$cleanedForTitle" buat dipindahin. Coba cek ejaan atau ketik "lihat jadwal".'
@@ -325,12 +353,12 @@ class _ChatScreenState extends State<ChatScreen> {
       await NotificationService.scheduleNotification(
         id: notifId,
         preId: preNotifId,
-        title: '⏰ ${schedule.title}',
+        title: schedule.title,
         body: 'Waktunya: ${DateFormat('HH:mm').format(schedule.scheduledTime)}',
         scheduledTime: schedule.scheduledTime,
         preAlarmMinutes: preMins,
       );
-      
+
       final uName = await SettingsService.getUserName();
       final uTone = await SettingsService.getAiTone();
       String response = AiParser.generateResponse(
@@ -360,186 +388,255 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0F13),
-      appBar: _buildAppBar(),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              itemCount: _messages.length + (_isTyping ? 1 : 0),
-              itemBuilder: (_, i) {
-                if (_isTyping && i == _messages.length) return _buildTypingIndicator();
-                return _buildBubble(_messages[i]);
-              },
+      backgroundColor: CalaTokens.bg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            _buildHeader(),
+            Expanded(
+              child: ListView.builder(
+                controller: _scrollController,
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 8),
+                itemCount: _messages.length + (_isTyping ? 1 : 0),
+                itemBuilder: (_, i) {
+                  if (_isTyping && i == _messages.length) return _buildTypingIndicator();
+                  return CalaReveal(
+                    delay: CalaTokens.stagger * (i % 4),
+                    child: _buildBubble(_messages[i]),
+                  );
+                },
+              ),
             ),
-          ),
-          _buildInputBar(),
-        ],
+            _buildInputBar(),
+          ],
+        ),
       ),
     );
   }
 
-  AppBar _buildAppBar() {
-    return AppBar(
-      backgroundColor: const Color(0xFF0F0F13),
-      title: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF6C63FF), Color(0xFF00E5FF)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF00E5FF).withOpacity(0.3),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(2.0),
-              child: Container(
-                decoration: const BoxDecoration(
-                  color: Color(0xFF1C1C22),
-                  shape: BoxShape.circle,
-                ),
-                child: ClipOval(
-                  child: Image.asset('logo.png', fit: BoxFit.cover),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildHeader() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+          child: Row(
             children: [
-              const Text('Scheduler',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: 0.5)),
-              StreamBuilder<bool>(
-                stream: ConnectivityService.onlineStream,
-                builder: (context, snapshot) {
-                  final isOnline = snapshot.data ?? false;
-                  return Row(
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        margin: const EdgeInsets.only(right: 4),
-                        decoration: BoxDecoration(
-                          color: isOnline ? Colors.greenAccent : Colors.orangeAccent,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      Text(
-                        isOnline ? 'Online AI by VEXRA Tech' : 'Offline AI by VEXRA Tech',
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.6),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  );
-                },
+              _buildMark(),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const CalaEyebrow('Cala Group'),
+                    const SizedBox(height: 5),
+                    Text('Asisten Jadwal', style: CalaType.title.copyWith(fontSize: 18)),
+                  ],
+                ),
               ),
+              _headerAction(Icons.calendar_today_outlined, 'Jadwal', () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ScheduleListScreen()),
+                );
+              }),
+              const SizedBox(width: 8),
+              _headerAction(Icons.tune_rounded, 'Pengaturan', () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                );
+              }),
+              const SizedBox(width: 8),
+              _buildAccountMenu(),
             ],
           ),
-        ],
-      ),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.settings_outlined, color: Colors.white70),
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const SettingsScreen()),
-          ),
-          tooltip: 'Pengaturan',
         ),
-        IconButton(
-          icon: const Icon(Icons.calendar_month_outlined, color: Colors.white70),
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const ScheduleListScreen()),
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: StreamBuilder<bool>(
+            stream: ConnectivityService.onlineStream,
+            builder: (context, snapshot) {
+              final isOnline = snapshot.data ?? false;
+              return CalaStatusMark(
+                label: isOnline ? 'Online · AI aktif' : 'Offline · parser lokal',
+                active: isOnline,
+              );
+            },
           ),
-          tooltip: 'Jadwal',
         ),
+        const SizedBox(height: 14),
+        const CalaHairline(),
       ],
     );
   }
 
+  Widget _buildMark() {
+    return Container(
+      width: 38,
+      height: 38,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: CalaTokens.surface,
+        border: Border.all(color: CalaTokens.hairlineStrong),
+      ),
+      child: ClipOval(
+        child: ColorFiltered(
+          colorFilter: const ColorFilter.matrix(<double>[
+            0.35, 0.60, 0.05, 0, 6,
+            0.35, 0.60, 0.05, 0, 6,
+            0.35, 0.60, 0.05, 0, 6,
+            0, 0, 0, 1, 0,
+          ]),
+          child: Image.asset('logo.png', fit: BoxFit.cover),
+        ),
+      ),
+    );
+  }
 
+  Widget _buildAccountMenu() {
+    final session = AuthService.session;
+    return PopupMenuButton<String>(
+      tooltip: 'Akun',
+      color: CalaTokens.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      onSelected: (value) async {
+        if (value == 'admin') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AdminScreen()),
+          );
+          return;
+        }
+        if (value == 'logout') {
+          await AuthService.logout();
+        }
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem<String>(
+          enabled: false,
+          child: Text(
+            session?.username ?? '-',
+            style: CalaType.bodyStrong,
+          ),
+        ),
+        if (session?.isAdmin ?? false)
+          const PopupMenuItem<String>(
+            value: 'admin',
+            child: Text('Kelola pengguna'),
+          ),
+        const PopupMenuItem<String>(
+          value: 'logout',
+          child: Text('Keluar'),
+        ),
+      ],
+      child: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: CalaTokens.hairline),
+        ),
+        child: const Icon(
+          Icons.account_circle_outlined,
+          size: 17,
+          color: CalaTokens.textSecondary,
+        ),
+      ),
+    );
+  }
+
+  Widget _headerAction(IconData icon, String label, VoidCallback onTap) {    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: CalaTokens.hairline),
+          ),
+          child: Icon(icon, size: 17, color: CalaTokens.textSecondary),
+        ),
+      ),
+    );
+  }
 
   Widget _buildBubble(ChatMessage msg) {
     final isUser = msg.sender == MessageSender.user;
-    Color bubbleColor;
+    final isCreated = msg.type == MessageType.scheduleCreated;
+    final timeLabel = DateFormat('HH:mm').format(msg.time);
+
     if (isUser) {
-      bubbleColor = const Color(0xFF6C63FF);
-    } else if (msg.type == MessageType.scheduleCreated) {
-      bubbleColor = const Color(0xFF1C2D27); // Darker elegant green
-    } else if (msg.type == MessageType.error) {
-      bubbleColor = const Color(0xFF3B1A1A);
-    } else {
-      bubbleColor = const Color(0xFF1C1C22); // Premium dark card
+      return Align(
+        alignment: Alignment.centerRight,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.76),
+          decoration: const BoxDecoration(
+            color: CalaTokens.textPrimary,
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(18),
+              topRight: Radius.circular(18),
+              bottomLeft: Radius.circular(18),
+              bottomRight: Radius.circular(4),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                msg.text,
+                style: CalaType.bodyStrong.copyWith(color: CalaTokens.ink),
+              ),
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.bottomRight,
+                child: Text(
+                  timeLabel,
+                  style: CalaType.caption.copyWith(
+                    color: CalaTokens.ink.withValues(alpha: 0.45),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
     return Align(
-      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
-        decoration: BoxDecoration(
-          color: bubbleColor,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(20),
-            topRight: const Radius.circular(20),
-            bottomLeft: Radius.circular(isUser ? 20 : 6),
-            bottomRight: Radius.circular(isUser ? 6 : 20),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.2),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
-          border: msg.type == MessageType.scheduleCreated
-              ? Border.all(color: Colors.greenAccent.withOpacity(0.4), width: 0.5)
-              : null,
+        margin: const EdgeInsets.only(bottom: 20),
+        padding: const EdgeInsets.only(left: 14),
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.84),
+        decoration: const BoxDecoration(
+          border: Border(left: BorderSide(color: CalaTokens.hairline)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (msg.type == MessageType.scheduleCreated)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Icon(Icons.check_circle_outline, color: Colors.greenAccent, size: 16),
-                    SizedBox(width: 6),
-                    Text('Reminder dibuat!',
-                        style: TextStyle(color: Colors.greenAccent, fontSize: 13, fontWeight: FontWeight.bold)),
-                  ],
-                ),
+            if (isCreated) ...[
+              Row(
+                children: [
+                  const Icon(Icons.check_rounded, size: 14, color: CalaTokens.textSecondary),
+                  const SizedBox(width: 6),
+                  Text('TERJADWAL', style: CalaType.eyebrow.copyWith(color: CalaTokens.textSecondary)),
+                ],
               ),
-            Text(msg.text, style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.3)),
+              const SizedBox(height: 8),
+            ],
+            Text(msg.text, style: CalaType.body.copyWith(color: CalaTokens.textPrimary)),
             const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.bottomRight,
-              child: Text(
-                DateFormat('HH:mm').format(msg.time),
-                style: TextStyle(color: Colors.white.withOpacity(0.35), fontSize: 10, fontWeight: FontWeight.w500),
-              ),
-            ),
+            Text(timeLabel, style: CalaType.caption),
           ],
         ),
       ),
@@ -550,18 +647,10 @@ class _ChatScreenState extends State<ChatScreen> {
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1C1C22),
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.2),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
+        margin: const EdgeInsets.only(bottom: 20),
+        padding: const EdgeInsets.only(left: 14),
+        decoration: const BoxDecoration(
+          border: Border(left: BorderSide(color: CalaTokens.hairline)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -577,10 +666,10 @@ class _ChatScreenState extends State<ChatScreen> {
       duration: Duration(milliseconds: 600 + index * 200),
       builder: (_, v, __) => Container(
         margin: const EdgeInsets.symmetric(horizontal: 3),
-        width: 6,
-        height: 6,
+        width: 5,
+        height: 5,
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.3 + v * 0.5),
+          color: CalaTokens.textTertiary.withValues(alpha: 0.3 + v * 0.5),
           shape: BoxShape.circle,
         ),
       ),
@@ -589,54 +678,43 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Widget _buildInputBar() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), // Added bottom padding for modern notch devices
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F0F13),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.5),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
-          ),
-        ],
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: CalaTokens.hairline)),
       ),
       child: Row(
         children: [
-          // Tombol tambah manual
-          GestureDetector(
-            onTap: () async {
-              final result = await Navigator.push<ScheduleModel>(
+          _circleAction(
+            icon: Icons.add_rounded,
+            label: 'Tambah jadwal manual',
+            onTap: () {
+              Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const AddScheduleScreen()),
               );
-              // manual addition shows its own snackbar now, no need to add bot message
             },
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1C1C22),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white.withOpacity(0.05)),
-              ),
-              child: const Icon(Icons.add, color: Colors.white70, size: 22),
-            ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF1C1C22),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white.withOpacity(0.05)),
+                color: CalaTokens.surface,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: CalaTokens.hairline),
               ),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
               child: TextField(
                 controller: _controller,
-                style: const TextStyle(color: Colors.white, fontSize: 15),
-                decoration: InputDecoration(
+                style: CalaType.bodyStrong,
+                cursorColor: CalaTokens.textPrimary,
+                decoration: const InputDecoration(
                   hintText: 'Ketik jadwal lo...',
-                  hintStyle: TextStyle(color: Colors.white.withOpacity(0.3), fontSize: 14),
+                  filled: false,
                   border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(vertical: 15),
                 ),
                 onSubmitted: (_) => _handleSend(),
                 textInputAction: TextInputAction.send,
@@ -644,30 +722,46 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          GestureDetector(
+          const SizedBox(width: 10),
+          _circleAction(
+            icon: Icons.arrow_upward_rounded,
+            label: 'Kirim',
+            filled: true,
             onTap: _handleSend,
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF6C63FF), Color(0xFF00E5FF)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF6C63FF).withOpacity(0.4),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: const Icon(Icons.send_rounded, color: Colors.white, size: 20),
-            ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _circleAction({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool filled = false,
+  }) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: filled ? CalaTokens.textPrimary : Colors.transparent,
+            border: Border.all(
+              color: filled ? CalaTokens.textPrimary : CalaTokens.hairlineStrong,
+            ),
+          ),
+          child: Icon(
+            icon,
+            size: 19,
+            color: filled ? CalaTokens.ink : CalaTokens.textSecondary,
+          ),
+        ),
       ),
     );
   }

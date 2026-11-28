@@ -1,6 +1,10 @@
-# Scheduler AI
+# Smart Scheduler — CALA GROUP
 
 Offline AI chatbot buat scheduling & reminder. Ngerti bahasa Indonesia & Inggris otomatis.
+
+CALA GROUP adalah consultancy premium: hitam pekat, teks putih, supporting abu, dan separator
+berupa hairline tipis — bukan card box. Tipografi editorial dengan satu font (Inter), satu eyebrow
+abu kecil di atas tiap judul seksi, dan tombol utama yang dibalik (blok putih solid, teks hitam).
 
 ## Setup
 
@@ -9,7 +13,7 @@ Download di https://flutter.dev/docs/get-started/install
 
 ### 2. Install dependencies
 ```bash
-cd scheduler_ai
+cd "1. smart scheduler"
 flutter pub get
 ```
 
@@ -40,7 +44,7 @@ Bot otomatis detect bahasa lo dan balas sesuai.
 
 ## Platform Support
 - Android ✅
-- iOS ✅  
+- iOS ✅
 - Windows ✅
 - macOS ✅
 - Linux ✅

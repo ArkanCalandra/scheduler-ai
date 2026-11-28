@@ -1,4 +1,4 @@
-package com.example.scheduler_ai
+package com.cala.group.scheduler
 
 import io.flutter.embedding.android.FlutterActivity
 

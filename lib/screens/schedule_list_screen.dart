@@ -3,6 +3,9 @@ import 'package:intl/intl.dart';
 import '../models/schedule_model.dart';
 import '../services/database_service.dart';
 import '../services/notification_service.dart';
+import '../theme/cala_tokens.dart';
+import '../widgets/cala_ui.dart';
+import '../widgets/cala_reveal.dart';
 
 class ScheduleListScreen extends StatefulWidget {
   const ScheduleListScreen({super.key});
@@ -53,37 +56,57 @@ class _ScheduleListScreenState extends State<ScheduleListScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        backgroundColor: const Color(0xFF0F0F13),
-        appBar: AppBar(
-          backgroundColor: const Color(0xFF0F0F13),
-          title: const Text(
-            'Daftar Jadwal',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-          ),
-          iconTheme: const IconThemeData(color: Colors.white),
-          bottom: const TabBar(
-            indicatorColor: Color(0xFF00E5FF),
-            labelColor: Color(0xFF00E5FF),
-            unselectedLabelColor: Colors.white54,
-            tabs: [
-              Tab(text: 'Mendatang'),
-              Tab(text: 'Terlewat'),
+        backgroundColor: CalaTokens.bg,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              CalaPageHeader(
+                eyebrow: 'Jadwal',
+                title: 'Daftar Jadwal',
+                actions: [
+                  if (_upcoming.isNotEmpty || _past.isNotEmpty)
+                    Semantics(
+                      button: true,
+                      label: 'Hapus semua',
+                      child: InkWell(
+                        onTap: _confirmDeleteAll,
+                        customBorder: const CircleBorder(),
+                        child: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: CalaTokens.hairline),
+                          ),
+                          child: const Icon(
+                            Icons.delete_sweep_outlined,
+                            size: 17,
+                            color: CalaTokens.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const TabBar(
+                indicatorSize: TabBarIndicatorSize.label,
+                tabs: [
+                  Tab(text: 'MENDATANG'),
+                  Tab(text: 'TERLEWAT'),
+                ],
+              ),
+              const CalaHairline(),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    _buildList(_upcoming, isPastTab: false),
+                    _buildList(_past, isPastTab: true),
+                  ],
+                ),
+              ),
             ],
           ),
-          actions: [
-            if (_upcoming.isNotEmpty || _past.isNotEmpty)
-              IconButton(
-                icon: const Icon(Icons.delete_sweep_rounded, color: Colors.redAccent),
-                tooltip: 'Hapus semua',
-                onPressed: _confirmDeleteAll,
-              ),
-          ],
-        ),
-        body: TabBarView(
-          children: [
-            _buildList(_upcoming, isPastTab: false),
-            _buildList(_past, isPastTab: true),
-          ],
         ),
       ),
     );
@@ -95,108 +118,109 @@ class _ScheduleListScreenState extends State<ScheduleListScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.calendar_today, color: Colors.white24, size: 64),
-            const SizedBox(height: 16),
-            Text(isPastTab ? 'Belum ada jadwal yang terlewat' : 'Belum ada reminder mendatang',
-                style: const TextStyle(color: Colors.white38, fontSize: 16)),
+            const CalaEyebrow('Kosong'),
+            const SizedBox(height: 10),
+            Text(
+              isPastTab ? 'Belum ada jadwal yang terlewat' : 'Belum ada reminder mendatang',
+              style: CalaType.body,
+            ),
           ],
         ),
       );
     }
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: 32),
       itemCount: list.length,
-      itemBuilder: (_, i) => _buildCard(list[i], isPast: isPastTab),
+      separatorBuilder: (_, __) => const CalaHairline(indent: 76),
+      itemBuilder: (_, i) {
+        return CalaReveal(
+          delay: CalaTokens.stagger * (i % 5),
+          child: _buildRow(list[i], isPast: isPastTab),
+        );
+      },
     );
   }
 
-  Widget _buildCard(ScheduleModel s, {required bool isPast}) {
+  Widget _buildRow(ScheduleModel s, {required bool isPast}) {
     final now = DateTime.now();
     final diff = s.scheduledTime.difference(now);
-    
-    final accentColor = isPast ? Colors.grey : const Color(0xFF00E5FF);
-    final borderColor = isPast ? Colors.white12 : Colors.white.withOpacity(0.05);
-    final titleStyle = TextStyle(
-      color: isPast ? Colors.white38 : Colors.white,
-      fontWeight: FontWeight.w600,
-      decoration: isPast ? TextDecoration.lineThrough : null,
-    );
+    final titleColor = isPast ? CalaTokens.textTertiary : CalaTokens.textPrimary;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1C1C22),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.3),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 56,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  DateFormat('d MMM').format(s.scheduledTime).toUpperCase(),
+                  style: CalaType.eyebrow.copyWith(
+                    color: isPast ? CalaTokens.textTertiary : CalaTokens.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  DateFormat('HH:mm').format(s.scheduledTime),
+                  style: CalaType.title.copyWith(
+                    fontSize: 17,
+                    color: titleColor,
+                    decoration: isPast ? TextDecoration.lineThrough : null,
+                    decorationColor: CalaTokens.textTertiary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.title,
+                  style: CalaType.bodyStrong.copyWith(
+                    color: titleColor,
+                    decoration: isPast ? TextDecoration.lineThrough : null,
+                    decorationColor: CalaTokens.textTertiary,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  _formatDiff(diff, isPast),
+                  style: CalaType.caption.copyWith(
+                    color: isPast ? CalaTokens.textTertiary : CalaTokens.textSecondary,
+                  ),
+                ),
+                if (s.note != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    s.note!,
+                    style: CalaType.caption.copyWith(color: CalaTokens.textTertiary),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Semantics(
+            button: true,
+            label: 'Hapus ${s.title}',
+            child: InkWell(
+              onTap: () => _confirmDelete(s),
+              customBorder: const CircleBorder(),
+              child: const Padding(
+                padding: EdgeInsets.only(left: 12),
+                child: Icon(
+                  Icons.close_rounded,
+                  size: 17,
+                  color: CalaTokens.textTertiary,
+                ),
+              ),
+            ),
           ),
         ],
-      ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: accentColor.withOpacity(0.15),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            isPast ? Icons.notifications_none_rounded : Icons.notifications_active_rounded,
-            color: accentColor,
-            size: 20,
-          ),
-        ),
-        title: Row(
-          children: [
-            Expanded(
-              child: Text(s.title, style: titleStyle),
-            ),
-            if (isPast)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.white10,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Text(
-                  'Selesai',
-                  style: TextStyle(color: Colors.white38, fontSize: 10),
-                ),
-              ),
-          ],
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              DateFormat('EEE, d MMM yyyy • HH:mm').format(s.scheduledTime),
-              style: TextStyle(
-                color: isPast ? Colors.white24 : Colors.white54,
-                fontSize: 13,
-              ),
-            ),
-            Text(
-              _formatDiff(diff, isPast),
-              style: TextStyle(color: accentColor, fontSize: 12),
-            ),
-            if (s.note != null)
-              Text(
-                s.note!,
-                style: TextStyle(
-                  color: isPast ? Colors.white12 : Colors.white38,
-                  fontSize: 12,
-                ),
-              ),
-          ],
-        ),
-        trailing: IconButton(
-          icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-          onPressed: () => _confirmDelete(s),
-        ),
       ),
     );
   }
@@ -214,15 +238,21 @@ class _ScheduleListScreenState extends State<ScheduleListScreen> {
   void _confirmDelete(ScheduleModel s) => showDialog(
         context: context,
         builder: (_) => AlertDialog(
-          backgroundColor: const Color(0xFF1C1C22),
-          title: const Text('Hapus reminder?', style: TextStyle(color: Colors.white)),
-          content: Text('"${s.title}"', style: const TextStyle(color: Colors.white70)),
+          title: const Text('Hapus reminder?'),
+          content: Text('"${s.title}"'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context),
-                child: const Text('Batal', style: TextStyle(color: Colors.white54))),
             TextButton(
-                onPressed: () { Navigator.pop(context); _delete(s); },
-                child: const Text('Hapus', style: TextStyle(color: Colors.redAccent))),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _delete(s);
+              },
+              style: TextButton.styleFrom(foregroundColor: CalaTokens.danger),
+              child: const Text('Hapus'),
+            ),
           ],
         ),
       );
@@ -230,16 +260,21 @@ class _ScheduleListScreenState extends State<ScheduleListScreen> {
   void _confirmDeleteAll() => showDialog(
         context: context,
         builder: (_) => AlertDialog(
-          backgroundColor: const Color(0xFF1C1C22),
-          title: const Text('Hapus semua?', style: TextStyle(color: Colors.white)),
-          content: const Text('Semua reminder akan dihapus.',
-              style: TextStyle(color: Colors.white70)),
+          title: const Text('Hapus semua?'),
+          content: const Text('Semua reminder akan dihapus.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context),
-                child: const Text('Batal', style: TextStyle(color: Colors.white54))),
             TextButton(
-                onPressed: () { Navigator.pop(context); _deleteAll(); },
-                child: const Text('Hapus Semua', style: TextStyle(color: Colors.redAccent))),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _deleteAll();
+              },
+              style: TextButton.styleFrom(foregroundColor: CalaTokens.danger),
+              child: const Text('Hapus Semua'),
+            ),
           ],
         ),
       );

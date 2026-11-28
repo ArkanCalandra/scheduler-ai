@@ -84,8 +84,11 @@ class AiParser {
       final unit = matchBefore.group(2)!;
       
       double value = 0;
-      if (valStr == 'setengah') value = 0.5;
-      else value = double.parse(valStr);
+      if (valStr == 'setengah') {
+        value = 0.5;
+      } else {
+        value = double.parse(valStr);
+      }
 
       if (unit.startsWith('jam') || unit.startsWith('hour')) {
         return (value * 60).toInt();
@@ -444,15 +447,15 @@ class AiParser {
       }
       return isId
           ? _pickRandom([
-              'Yoi, halo$nameGreeting! Gw Vexra AI, siap bantu ingetin jadwal lo hari ini! 😎',
-              'Hai$nameGreeting! Gw Vexra AI. Gimana, ada jadwal padat yang mau gw bantu catet?',
-              'Heyoo$nameGreeting! Vexra AI asisten lo siap beraksi nih. Ada acara apa?',
-              'Halo bro! Sini gw (Vexra AI) bantuin ngurusin jadwal lo 🤖',
+              'Yoi, halo$nameGreeting! Gw asisten CALA, siap bantu ingetin jadwal lo hari ini! 😎',
+              'Hai$nameGreeting! Gw asisten CALA. Gimana, ada jadwal padat yang mau gw bantu catet?',
+              'Heyoo$nameGreeting! Asisten CALA siap beraksi nih. Ada acara apa?',
+              'Halo bro! Sini gw (asisten CALA) bantuin ngurusin jadwal lo 🤖',
             ])
           : _pickRandom([
-              'Hey$nameGreeting! I am Vexra AI. What would you like to schedule? 😊',
-              'Hello$nameGreeting! Vexra AI here, need help with a reminder?',
-              'Hi$nameGreeting! Vexra AI at your service. What should I remind you about?',
+              'Hey$nameGreeting! I am the CALA assistant. What would you like to schedule? 😊',
+              'Hello$nameGreeting! CALA assistant here, need help with a reminder?',
+              'Hi$nameGreeting! CALA at your service. What should I remind you about?',
             ]);
     }
 
@@ -460,8 +463,8 @@ class AiParser {
     if (lower.contains('bisa apa') || lower.contains('what can you') ||
         lower.contains('help') || lower.contains('bantuin') || lower.contains('cara')) {
       return isId
-          ? 'Gw Vexra AI, asisten pribadi lo yang asik! 😎 Lo tinggal chat aja kayak:\n• "Besok jam 3 nemuin klien, ingetin 1 jam sebelumnya"\n• "Tgl 20 jam 9 pagi ke dokter gigi"\nNtar gw aturin alarmnya otomatis! 📅'
-          : 'I\'m Vexra AI, your cool personal assistant! 😎 Just chat naturally like:\n• "Tomorrow at 3pm client meeting, remind 1 hour before"\n• "Jan 20 at 9am dentist"\nI\'ll set the alarms automatically! 📅';
+          ? 'Gw asisten CALA, asisten pribadi lo yang asik! 😎 Lo tinggal chat aja kayak:\n• "Besok jam 3 nemuin klien, ingetin 1 jam sebelumnya"\n• "Tgl 20 jam 9 pagi ke dokter gigi"\nNtar gw aturin alarmnya otomatis! 📅'
+          : 'I\'m the CALA assistant, your personal scheduling helper! 😎 Just chat naturally like:\n• "Tomorrow at 3pm client meeting, remind 1 hour before"\n• "Jan 20 at 9am dentist"\nI\'ll set the alarms automatically! 📅';
     }
 
     // list schedules

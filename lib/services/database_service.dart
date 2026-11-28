@@ -1,9 +1,21 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/schedule_model.dart';
+import 'auth_service.dart';
 
+/// Penyimpanan jadwal lokal. Kunci per pengguna supaya data user lain
+/// di perangkat yang sama tidak pernah ikut terbaca.
 class DatabaseService {
-  static const _key = 'schedules_v2';
+  static const _baseKey = 'schedules_v2';
+
+  /// Dipanggil service sinkronisasi setiap data berubah.
+  static void Function()? onChanged;
+
+  static String get _key {
+    final username = AuthService.session?.username;
+    return username == null ? '${_baseKey}_anonymous' : '${_baseKey}_$username';
+  }
+
   static Future<void> init() async {
     try {
       await _cleanOldSchedules();
@@ -28,7 +40,16 @@ class DatabaseService {
       list.add(s);
       await prefs.setString(_key, jsonEncode(list.map((e) => e.toMap()).toList()));
     } catch (_) {}
+    onChanged?.call();
     return s.id;
+  }
+
+  /// Ganti seluruh daftar tanpa memicu sinkronisasi (dipakai saat pull).
+  static Future<void> replaceAll(List<ScheduleModel> schedules) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_key, jsonEncode(schedules.map((e) => e.toMap()).toList()));
+    } catch (_) {}
   }
 
   static Future<List<ScheduleModel>> getAll() async {
@@ -84,6 +105,7 @@ class DatabaseService {
       list.removeWhere((e) => e.id == id);
       await prefs.setString(_key, jsonEncode(list.map((e) => e.toMap()).toList()));
     } catch (_) {}
+    onChanged?.call();
   }
 
   static Future<void> deleteAll() async {
@@ -91,4 +113,6 @@ class DatabaseService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_key);
     } catch (_) {}
-  }}
+    onChanged?.call();
+  }
+}

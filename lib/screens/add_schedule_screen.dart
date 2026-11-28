@@ -5,6 +5,8 @@ import '../models/schedule_model.dart';
 import '../services/database_service.dart';
 import '../services/notification_service.dart';
 import '../services/settings_service.dart';
+import '../theme/cala_tokens.dart';
+import '../widgets/cala_ui.dart';
 
 class AddScheduleScreen extends StatefulWidget {
   const AddScheduleScreen({super.key});
@@ -26,6 +28,13 @@ class _AddScheduleScreenState extends State<AddScheduleScreen> {
     _loadSettings();
   }
 
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _noteController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadSettings() async {
     final defaultMins = await SettingsService.getPreAlarmMinutes();
     setState(() {
@@ -41,7 +50,11 @@ class _AddScheduleScreenState extends State<AddScheduleScreen> {
       lastDate: DateTime.now().add(const Duration(days: 365)),
       builder: (ctx, child) => Theme(
         data: Theme.of(ctx).copyWith(
-          colorScheme: const ColorScheme.dark(primary: Color(0xFF6C63FF)),
+          colorScheme: const ColorScheme.dark(
+            primary: CalaTokens.textPrimary,
+            onPrimary: CalaTokens.ink,
+            surface: CalaTokens.surface,
+          ),
         ),
         child: child!,
       ),
@@ -60,22 +73,30 @@ class _AddScheduleScreenState extends State<AddScheduleScreen> {
       context: context,
       builder: (ctx) => Container(
         height: 300,
-        color: const Color(0xFF1C1C22),
+        color: CalaTokens.surface,
         child: Column(
           children: [
             Container(
-              color: const Color(0xFF0F0F13),
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: CalaTokens.hairline)),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Padding(
-                    padding: EdgeInsets.only(left: 16),
-                    child: Text('Pilih Jam', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold, decoration: TextDecoration.none)),
-                  ),
+                  const CalaEyebrow('Pilih Jam'),
                   CupertinoButton(
-                    child: const Text('Selesai', style: TextStyle(color: Color(0xFF00E5FF))),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: const Text(
+                      'Selesai',
+                      style: TextStyle(
+                        color: CalaTokens.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     onPressed: () => Navigator.of(ctx).pop(),
-                  )
+                  ),
                 ],
               ),
             ),
@@ -102,9 +123,9 @@ class _AddScheduleScreenState extends State<AddScheduleScreen> {
       ),
     );
     setState(() => _selectedDate = DateTime(
-          _selectedDate.year, _selectedDate.month, _selectedDate.day,
-          tempTime.hour, tempTime.minute,
-        ));
+      _selectedDate.year, _selectedDate.month, _selectedDate.day,
+      tempTime.hour, tempTime.minute,
+    ));
   }
 
   Future<void> _save() async {
@@ -132,14 +153,14 @@ class _AddScheduleScreenState extends State<AddScheduleScreen> {
           showDialog(
             context: context,
             builder: (_) => AlertDialog(
-              backgroundColor: const Color(0xFF1C1C22),
-              title: const Text('Waktu Bentrok', style: TextStyle(color: Colors.white)),
-              content: Text('Jam segini udah ada jadwal "${s.title}". Silakan pilih menit atau jam lain ya!',
-                  style: const TextStyle(color: Colors.white70)),
+              title: const Text('Waktu Bentrok'),
+              content: Text(
+                'Jam segini udah ada jadwal "${s.title}". Silakan pilih menit atau jam lain ya!',
+              ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Tutup', style: TextStyle(color: Color(0xFF00E5FF))),
+                  child: const Text('Tutup'),
                 ),
               ],
             ),
@@ -152,7 +173,7 @@ class _AddScheduleScreenState extends State<AddScheduleScreen> {
     setState(() => _saving = true);
     final notifId = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final preNotifId = _preAlarmMinutes > 0 ? notifId + 100000 : null;
-    
+
     final model = ScheduleModel(
       id: notifId,
       title: _titleController.text.trim(),
@@ -166,17 +187,14 @@ class _AddScheduleScreenState extends State<AddScheduleScreen> {
     await NotificationService.scheduleNotification(
       id: notifId,
       preId: preNotifId,
-      title: '⏰ ${model.title}',
+      title: model.title,
       body: model.note ?? model.title,
       scheduledTime: model.scheduledTime,
       preAlarmMinutes: model.preAlarmMinutes,
     );
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('✅ Jadwal "${model.title}" berhasil dibuat!'),
-          backgroundColor: const Color(0xFF1B4332),
-        ),
+        SnackBar(content: Text('Jadwal "${model.title}" berhasil dibuat')),
       );
       Navigator.pop(context, model);
     }
@@ -185,103 +203,69 @@ class _AddScheduleScreenState extends State<AddScheduleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0F13),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0F0F13),
-        title: const Text('Tambah Jadwal', style: TextStyle(color: Colors.white)),
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+      backgroundColor: CalaTokens.bg,
+      body: SafeArea(
+        bottom: false,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _label('Judul *'),
-            _textField(_titleController, 'Contoh: Meeting, Dokter, Gym...'),
-            const SizedBox(height: 20),
-            _label('Catatan (opsional)'),
-            _textField(_noteController, 'Tambahan info...', maxLines: 2),
-            const SizedBox(height: 24),
-            _label('Tanggal & Waktu'),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _dateTimeCard(
-                    icon: Icons.calendar_today_rounded,
-                    label: DateFormat('EEE, d MMM yyyy').format(_selectedDate),
-                    onTap: _pickDate,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _dateTimeCard(
-                    icon: Icons.access_time_rounded,
-                    label: DateFormat('HH:mm').format(_selectedDate),
-                    onTap: _pickTime,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            _label('Pengingat (Pre-Alarm)'),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1C1C22),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white.withOpacity(0.05)),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<int>(
-                  value: _preAlarmMinutes,
-                  dropdownColor: const Color(0xFF1C1C22),
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
-                  icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white54),
-                  isExpanded: true,
-                  items: const [
-                    DropdownMenuItem(value: 0, child: Text('Tepat Waktu (0 menit)')),
-                    DropdownMenuItem(value: 5, child: Text('5 Menit Sebelumnya')),
-                    DropdownMenuItem(value: 15, child: Text('15 Menit Sebelumnya')),
-                    DropdownMenuItem(value: 30, child: Text('30 Menit Sebelumnya')),
-                    DropdownMenuItem(value: 60, child: Text('1 Jam Sebelumnya')),
-                  ],
-                  onChanged: (val) {
-                    if (val != null) setState(() => _preAlarmMinutes = val);
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 32),
-            SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF6C63FF), Color(0xFF00E5FF)],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF00E5FF).withOpacity(0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 4),
+            const CalaPageHeader(eyebrow: 'Jadwal', title: 'Tambah Jadwal'),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 26, 20, 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const CalaEyebrow('Detail'),
+                    const SizedBox(height: 14),
+                    CalaField(
+                      controller: _titleController,
+                      hint: 'Contoh: Meeting, Dokter, Gym...',
+                    ),
+                    const SizedBox(height: 22),
+                    CalaField(
+                      controller: _noteController,
+                      hint: 'Catatan tambahan (opsional)',
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 34),
+                    const CalaEyebrow('Waktu'),
+                    const SizedBox(height: 14),
+                    _dateTimeRow(
+                      label: 'Tanggal',
+                      value: DateFormat('EEE, d MMM yyyy').format(_selectedDate),
+                      icon: Icons.calendar_today_outlined,
+                      onTap: _pickDate,
+                    ),
+                    const SizedBox(height: 18),
+                    _dateTimeRow(
+                      label: 'Jam',
+                      value: DateFormat('HH:mm').format(_selectedDate),
+                      icon: Icons.access_time_rounded,
+                      onTap: _pickTime,
+                    ),
+                    const SizedBox(height: 34),
+                    const CalaEyebrow('Pengingat'),
+                    const SizedBox(height: 14),
+                    CalaSelect<int>(
+                      value: _preAlarmMinutes,
+                      items: const [
+                        DropdownMenuItem(value: 0, child: Text('Tepat waktu (0 menit)')),
+                        DropdownMenuItem(value: 5, child: Text('5 menit sebelumnya')),
+                        DropdownMenuItem(value: 15, child: Text('15 menit sebelumnya')),
+                        DropdownMenuItem(value: 30, child: Text('30 menit sebelumnya')),
+                        DropdownMenuItem(value: 60, child: Text('1 jam sebelumnya')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) setState(() => _preAlarmMinutes = val);
+                      },
+                    ),
+                    const SizedBox(height: 40),
+                    CalaPrimaryButton(
+                      label: 'Simpan Reminder',
+                      busy: _saving,
+                      onPressed: _save,
                     ),
                   ],
-                ),
-                child: ElevatedButton(
-                  onPressed: _saving ? null : _save,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.transparent,
-                    shadowColor: Colors.transparent,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  ),
-                  child: _saving
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text('Simpan Reminder',
-                          style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
                 ),
               ),
             ),
@@ -291,58 +275,39 @@ class _AddScheduleScreenState extends State<AddScheduleScreen> {
     );
   }
 
-  Widget _label(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(text, style: const TextStyle(color: Colors.white70, fontSize: 13)),
-      );
-
-  Widget _textField(TextEditingController ctrl, String hint, {int maxLines = 1}) =>
-      TextField(
-        controller: ctrl,
-        maxLines: maxLines,
-        style: const TextStyle(color: Colors.white),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: TextStyle(color: Colors.white.withOpacity(0.3)),
-          filled: true,
-          fillColor: const Color(0xFF1C1C22),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide(color: Colors.white.withOpacity(0.05)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide(color: Colors.white.withOpacity(0.05)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFF00E5FF)),
-          ),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        ),
-      );
-
-  Widget _dateTimeCard({required IconData icon, required String label, required VoidCallback onTap}) =>
-      GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1C1C22),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withOpacity(0.05)),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, color: const Color(0xFF00E5FF), size: 18),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(label,
-                    style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500),
-                    overflow: TextOverflow.ellipsis),
-              ),
-            ],
+  Widget _dateTimeRow({
+    required String label,
+    required String value,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CalaEyebrow(label),
+        const SizedBox(height: 6),
+        InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: CalaTokens.hairline)),
+            ),
+            child: Row(
+              children: [
+                Icon(icon, color: CalaTokens.textTertiary, size: 16),
+                const SizedBox(width: 10),
+                Expanded(child: Text(value, style: CalaType.bodyStrong)),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: CalaTokens.textTertiary,
+                  size: 18,
+                ),
+              ],
+            ),
           ),
         ),
-      );
+      ],
+    );
+  }
 }

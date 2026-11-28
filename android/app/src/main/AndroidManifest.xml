@@ -15,7 +15,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
 
     <application
-        android:label="Schedule"
+        android:label="CALA Group"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
 
